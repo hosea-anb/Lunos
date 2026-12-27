@@ -1,0 +1,64 @@
+name: Windows preview
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric ID of the preview draft
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and run offscreen checks
+        shell: pwsh
+        run: |
+          dotnet publish src -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o src/bin/portable
+          if ($LASTEXITCODE) { throw "Publish failed" }
+          Copy-Item src/bin/portable/Lunos.exe ../Lunos.exe
+          ./tests/Check.ps1
+      - name: Package installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/Lunos.iss
+          if ($LASTEXITCODE) { throw "Packaging failed" }
+          New-Item -ItemType Directory dist
+          Copy-Item ../Lunos.exe,../Lunos-Setup.exe dist
+          Get-ChildItem dist/*.exe | Get-FileHash | ForEach-Object { "$($_.Hash.ToLower())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content dist/Lunos-SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/
+          if-no-files-found: error
+  attach:
+    needs: package
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Attach to draft only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RID: ${{ inputs.release_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RID" | jq -e '.draft and .prerelease'
+          sha256sum -c Lunos-SHA256.txt
+          for asset in Lunos.exe Lunos-Setup.exe Lunos-SHA256.txt; do
+            curl -fsS --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary "@$asset" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RID/assets?name=$asset" | jq -e --arg digest "sha256:$(sha256sum "$asset" | cut -d' ' -f1)" '.digest == $digest'
+          done
