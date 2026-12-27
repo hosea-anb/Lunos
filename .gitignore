@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.vs/
+*.user
+*.db*
+*.log
+*.pdb
+*.exe
+*.zip
+.env
+tests/results.txt

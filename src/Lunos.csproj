@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<OutputType>WinExe</OutputType>
+<TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+<UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms>
+<RuntimeIdentifier>win-x64</RuntimeIdentifier><Version>1.0.0</Version>
+<ApplicationIcon>moon.ico</ApplicationIcon>
+<ApplicationManifest>app.manifest</ApplicationManifest>
+</PropertyGroup>
+<ItemGroup>
+<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0"/>
+<PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16"/><PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" Version="2.1.11"/>
+<PackageReference Include="NAudio" Version="2.2.1"/>
+<Resource Include="moon.ico"/>
+</ItemGroup>
+</Project>
